@@ -19,7 +19,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 # Preferred columns (names from the Zenodo description). Used only if present.
-PREFERRED_SUFFIXES = ["ACR_Pmp.SV", "ACR_Pmp.TV", "Temp.PV", "ACR_Mot.SV", "Pres.PV"]
+PREFERRED = ["A_ACR_Pmp.SV", "A_ACR_Mot.SV", "A_Pres.PV", "A_Temp.PV"]
 
 
 def find_time_column(df):
@@ -40,8 +40,7 @@ def main(path):
 
     tcol, ts = find_time_column(df)
     if tcol:
-        print("Rows with missing/invalid time (dropped):", int(ts.isna().sum()))
-        df = df.assign(_t=ts).dropna(subset=["_t"]).sort_values("_t")
+        df = df.assign(_t=ts).dropna(subset=["_t"]).sort_values("_t")   # drop blank/NaT rows
         gaps = df["_t"].diff().dropna()
         print(f"\nTime column: {tcol}")
         print("From", df["_t"].iloc[0], "to", df["_t"].iloc[-1])
@@ -59,7 +58,7 @@ def main(path):
           "NONE found -> the data has no fault labels (write this in the report)")
 
     # Plots
-    cols = [c for s in PREFERRED_SUFFIXES for c in num.columns if c.endswith(s)] or list(num.columns[:4])
+    cols = [c for c in PREFERRED if c in num.columns] or list(num.columns[:4])
     cols = cols[:4]
     out = Path(__file__).parent / "plots"
     out.mkdir(exist_ok=True)
