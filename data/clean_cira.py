@@ -8,6 +8,7 @@ Run from the data/ folder:
 Outputs
     cleaned/<name>_clean.csv        1 Hz grid + flag columns (nothing is deleted silently)
     cleaned/<name>_normal.csv       rows allowed for normal-only training
+    cleaned/<name>_normal_running.csv  normal rows where the pump is running (is_running = 1)
     cleaned/missing_summary.csv     missing values before / after cleaning
     cleaned/column_dictionary.csv   column descriptions and units (from the Zenodo table)
     plots/<name>_clean_overview.png
@@ -34,8 +35,8 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 MAX_FILL = 5          # seconds, forward-fill limit
-RUN_PRESSURE = 5.0    # bar; A_Pres.PV above this = pump running (state split seen in data)
-SPIKE_SV = 100.0      # peak accel (m/s2) above this only seen at switch-on in 10-Apr file
+RUN_PRESSURE = 5.0    # bar; idle mode ~0.45 bar, running mode ~40-43 bar, 5 sits between (data-driven)
+SPIKE_SV = 100.0      # m/s2; running SV ~30-40 (pump), ~12-16 (motor); switch-on transients ~300/~450
 CORE = ["A_ACR_Mot.PV", "A_ACR_Mot.SV", "A_ACR_Mot.TV", "A_ACR_Pmp.PV", "A_ACR_Pmp.SV",
         "A_ACR_Pmp.TV", "A_Pres.PV", "A_Temp.PV"]
 AMBIENT = ["Barometer", "Temperature"]
@@ -86,8 +87,11 @@ def clean(path):
     df["complete"] = df[CORE].notna().all(axis=1).astype(int)
 
     normal = df[(df["complete"] == 1) & (df["startup_spike"] == 0)]
+    running_mask = (normal["is_running"] == 1).fillna(False).astype(bool)
     log.update(rows_complete=int(df["complete"].sum()), rows_startup_spike=int(df["startup_spike"].sum()),
-               rows_normal_subset=len(normal), running_share=round(float(df["is_running"].mean()), 3))
+               rows_normal_subset=len(normal), rows_normal_running=int(running_mask.sum()),
+               rows_pressure_1_to_30_bar=int(df["A_Pres.PV"].between(1, 30).sum()),
+               running_share=round(float(df["is_running"].mean()), 3))
     miss = pd.DataFrame({
         "missing_raw_pct": (miss_before[sensors] / log["rows_raw"] * 100).round(2),
         "missing_clean_grid_pct": (df[sensors].isna().mean() * 100).round(2)})
@@ -117,6 +121,7 @@ def main(files):
         df, normal, miss, log = clean(f)
         df.to_csv(out / f"{stem}_clean.csv")
         normal.to_csv(out / f"{stem}_normal.csv")
+        normal[(normal["is_running"] == 1).fillna(False).astype(bool)].to_csv(out / f"{stem}_normal_running.csv")
         plot(df, plots / f"{stem}.png")
         miss_all.append(miss); logs.append(log)
         print(log)
