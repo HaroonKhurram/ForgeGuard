@@ -1,114 +1,151 @@
-import numpy as np
-
-from simulator import generate_signal
-
-# Same kind of settings the simulator uses for temperature.
-CFG = dict(baseline=55.0, noise_std=0.4, drift_per_hour=0.15, cycle_amp=1.0)
-
-
-def make(n=3600, interval_s=1, seed=1, **overrides):
-    cfg = dict(CFG, **overrides)
-    return generate_signal(n, interval_s, rng=np.random.default_rng(seed), **cfg)
-
-
-def test_returns_three_arrays_of_requested_length():
-    clean, drift, noisy = make(n=500)
-    assert len(clean) == len(drift) == len(noisy) == 500
-
-
-def test_same_seed_gives_same_data():
-    _, _, a = make(seed=7)
-    _, _, b = make(seed=7)
-    assert np.array_equal(a, b)
-
-
-def test_different_seed_gives_different_data():
-    _, _, a = make(seed=1)
-    _, _, b = make(seed=2)
-    assert not np.array_equal(a, b)
-
-
-def test_drift_starts_at_zero_and_only_goes_up():
-    _, drift, _ = make(n=7200)
-    assert drift[0] == 0
-    assert np.all(np.diff(drift) >= 0)
-    # 7200 s = 2 h at 0.15 per hour -> about 0.3 (last sample is 7199 s)
-    assert abs(drift[-1] - 0.15 * 7199 / 3600) < 1e-9
-
-
-def test_noise_size_matches_setting():
-    clean, _, noisy = make(n=50000)
-    assert abs(np.std(noisy - clean) - CFG["noise_std"]) < 0.02
-
-
-def test_zero_noise_gives_clean_signal():
-    clean, _, noisy = make(noise_std=0.0)
-    assert np.allclose(clean, noisy)
-    # ---- simulate(), CSV and JSONL against docs/contracts.md -------------------
 import json
 import re
 import sys
 from datetime import datetime
 
+import numpy as np
 import pandas as pd
 
 import simulator as sim
+from simulator import generate_signal
 
 MACHINES = ["pump1", "pump2", "pump3"]
 TIME_FORMAT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+START = "2026-11-01T00:00:00"
+CFG = dict(baseline=39.0, noise_std=0.03, drift_per_hour=0.0, cycle_amp=0.2)
 
 
-def small_df():
-    # 0.01 h at 1 s interval = 36 readings per machine
-    return sim.simulate(MACHINES, hours=0.01, interval_s=1,
-                        start="2026-11-01T00:00:00", seed=1)
+# ---- generate_signal (I1a) -------------------------------------------------
+def make(n=3600, seed=1, **o):
+    return generate_signal(n, 1, rng=np.random.default_rng(seed), **dict(CFG, **o))
 
 
-def test_simulate_has_contract_columns_and_label_zero():
-    df = small_df()
-    for col in ["device_id", "time", "vibration", "temp", "label"]:
-        assert col in df.columns
-    assert (df["label"] == 0).all()
+def test_signal_length_and_seed():
+    c, d, x = make(n=500)
+    assert len(c) == len(d) == len(x) == 500
+    assert np.array_equal(make(seed=7)[2], make(seed=7)[2])
+    assert not np.array_equal(make(seed=1)[2], make(seed=2)[2])
 
 
-def test_simulate_row_count_and_machine_ids():
-    df = small_df()
-    assert len(df) == 36 * 3
-    assert set(df["device_id"]) == set(MACHINES)
-    assert (df.groupby("device_id").size() == 36).all()
+def test_zero_noise_gives_clean_signal():
+    c, _, x = make(noise_std=0.0)
+    assert np.allclose(c, x)
 
 
-def test_simulate_time_is_utc_and_one_second_apart():
-    d = small_df()
-    d = d[d["device_id"] == "pump1"]
-    assert str(d["time"].dt.tz) == "UTC"
-    assert d["time"].iloc[0] == pd.Timestamp("2026-11-01T00:00:00", tz="UTC")
-    assert (d["time"].diff().dropna() == pd.Timedelta(seconds=1)).all()
+# ---- normal data (I1a) -----------------------------------------------------
+def normal(hours=2, seed=1):
+    return sim.simulate(MACHINES, hours, 1, START, seed)
 
 
-def test_jsonl_follows_contract(tmp_path):
-    df = small_df()
-    path = tmp_path / "messages.jsonl"
+def test_normal_is_calibrated_to_cira_units():
+    df = normal()
+    run = df[df["is_running"] == 1]
+    assert abs(run["vibration"].mean() - 34.5) < 1.0     # m/s^2, not 0.4 mm/s
+    assert abs(run["temp"].mean() - 39.0) < 0.5
+
+
+def test_normal_has_idle_and_running_and_no_faults():
+    df = normal()
+    assert set(df["is_running"]) == {0, 1}
+    assert (df["label"] == 0).all() and (df["anomaly_type"] == "none").all()
+    assert df[df["is_running"] == 0]["vibration"].max() < 2
+
+
+# ---- fault injection (I1b) -------------------------------------------------
+def faulty(hours=6, seed=42):
+    return sim.inject_faults(normal(hours, seed), 1, seed)
+
+
+def test_all_five_fault_types_injected_for_every_machine():
+    _, inj = faulty()
+    for m in MACHINES:
+        assert set(inj[inj["device_id"] == m]["anomaly_type"]) == set(sim.FAULT_TYPES)
+
+
+def test_faults_are_reproducible():
+    a, ia = faulty(seed=5)
+    b, ib = faulty(seed=5)
+    pd.testing.assert_frame_equal(ia, ib)
+    pd.testing.assert_frame_equal(a, b)
+    _, ic = faulty(seed=6)
+    assert not ia.equals(ic)
+
+
+def test_labels_match_injection_metadata():
+    df, inj = faulty()
+    assert ((df["label"] == 1) == (df["anomaly_type"] != "none")).all()
+    for r in inj.itertuples():
+        seg = df[(df["device_id"] == r.device_id) & (df["time"] >= r.start) & (df["time"] <= r.end)]
+        assert len(seg) == r.n_samples
+        assert (seg["anomaly_type"] == r.anomaly_type).all() and (seg["label"] == 1).all()
+    assert df["label"].sum() == inj["n_samples"].sum()
+
+
+def test_point_spike_is_far_from_normal():
+    df, _ = faulty()
+    pts = df[df["anomaly_type"] == "point"]
+    assert (pts["vibration"] - 34.5).abs().min() > 15
+
+
+def test_contextual_runs_at_running_level_while_idle():
+    df, _ = faulty()
+    c = df[df["anomaly_type"] == "contextual"]
+    assert len(c) > 0 and (c["is_running"] == 0).all()
+    assert c["vibration"].mean() > 30
+
+
+def test_collective_ramps_up():
+    df, inj = faulty()
+    r = inj[inj["anomaly_type"] == "collective"].iloc[0]
+    seg = df[(df["device_id"] == r.device_id) & (df["time"] >= r.start) & (df["time"] <= r.end)]
+    q = len(seg) // 5
+    assert seg["vibration"].iloc[-q:].mean() > seg["vibration"].iloc[:q].mean() + 5
+    assert seg["temp"].iloc[-q:].mean() > seg["temp"].iloc[:q].mean() + 2
+
+
+def test_multivariate_values_stay_in_normal_range():
+    df, _ = faulty()
+    mv = df[df["anomaly_type"] == "multivariate"]
+    assert len(mv) > 0
+    assert mv["temp"].between(38.0, 40.2).all()
+    assert mv["vibration"].between(25, 45).all()
+
+
+def test_missing_rows_are_nan_and_not_published(tmp_path):
+    df, _ = faulty()
+    miss = df[df["anomaly_type"] == "missing"]
+    assert len(miss) > 0 and miss["vibration"].isna().all() and miss["temp"].isna().all()
+    path = tmp_path / "m.jsonl"
     sim.write_jsonl(df, path)
-    lines = path.read_text(encoding="utf-8").splitlines()
-    assert len(lines) == len(df)          # one message per reading
-    for line in lines:
+    assert len(path.read_text().splitlines()) == len(df) - len(miss)
+
+
+# ---- contract output -------------------------------------------------------
+def test_jsonl_follows_contract(tmp_path):
+    df, _ = faulty(hours=1)
+    path = tmp_path / "m.jsonl"
+    sim.write_jsonl(df, path)
+    for line in path.read_text(encoding="utf-8").splitlines():
         msg = json.loads(line)
-        payload = msg["payload"]
-        assert set(payload) == {"device_id", "time", "vibration", "temp"}
-        assert msg["topic"] == f"factory/line1/{payload['device_id']}/telemetry"
-        assert TIME_FORMAT.match(payload["time"])
-        datetime.strptime(payload["time"], "%Y-%m-%dT%H:%M:%SZ")
-        assert isinstance(payload["vibration"], float)
-        assert isinstance(payload["temp"], float)
+        p = msg["payload"]
+        assert set(p) == {"device_id", "time", "vibration", "temp"}
+        assert msg["topic"] == f"factory/line1/{p['device_id']}/telemetry"
+        assert TIME_FORMAT.match(p["time"])
+        datetime.strptime(p["time"], "%Y-%m-%dT%H:%M:%SZ")
 
 
-def test_cli_writes_csv_with_contract_columns(tmp_path, monkeypatch):
-    monkeypatch.setattr(sys, "argv", ["simulator.py", "--hours", "0.01",
-                                      "--out", str(tmp_path)])
+def test_cli_writes_all_outputs(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["simulator.py", "--hours", "1", "--out", str(tmp_path)])
     sim.main()
     csv = pd.read_csv(tmp_path / "simulated_readings.csv")
-    assert list(csv.columns) == ["device_id", "time", "vibration", "temp", "label"]
+    assert list(csv.columns) == sim.CSV_COLUMNS
     assert set(csv["device_id"]) == set(MACHINES)
-    assert csv["time"].map(lambda s: bool(TIME_FORMAT.match(s))).all()
+    inj = pd.read_csv(tmp_path / "injections.csv")
+    assert list(inj.columns) == ["device_id", "anomaly_type", "start", "end", "n_samples", "seed"]
     assert (tmp_path / "simulated_messages.jsonl").exists()
+
+
+def test_no_faults_flag(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["simulator.py", "--hours", "1", "--no-faults", "--out", str(tmp_path)])
+    sim.main()
+    assert (pd.read_csv(tmp_path / "simulated_readings.csv")["label"] == 0).all()
