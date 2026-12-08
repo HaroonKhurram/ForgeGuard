@@ -42,8 +42,6 @@ data/sample/*
 *.keras
 *.onnx
 *.blend1
-<<<<<<< Updated upstream
-=======
 venv/
 simulator/output/
 data/raw/
@@ -51,4 +49,3 @@ data/raw/
 ml-service/venv/
 __pycache__/
 .pytest_cache/
->>>>>>> Stashed changes
