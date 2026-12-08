@@ -1,0 +1,137 @@
+{
+  "model_version": "lstm-ae-v1",
+  "created_utc": "2026-12-08T21:21:22+00:00",
+  "feature_columns": [
+    "A_ACR_Mot.PV",
+    "A_ACR_Mot.SV",
+    "A_ACR_Mot.TV",
+    "A_ACR_Pmp.PV",
+    "A_ACR_Pmp.SV",
+    "A_ACR_Pmp.TV",
+    "A_Pres.PV",
+    "A_Temp.PV"
+  ],
+  "num_features": 8,
+  "seq_len": 30,
+  "operating_mode": "running_only",
+  "hyperparameters": {
+    "seq_len": 30,
+    "num_features": 8,
+    "hidden_dim": 64,
+    "latent_dim": 16,
+    "num_layers": 1,
+    "dropout": 0.0,
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "grad_clip": 1.0,
+    "batch_size": 64,
+    "epochs": 20,
+    "best_epoch": 19,
+    "best_val_mse": 0.105239,
+    "trainable_params": 41496
+  },
+  "split_summary": {
+    "files_loaded": [
+      "A_2024-04-10_normal_running.csv",
+      "A_2024-06-11_normal_running.csv"
+    ],
+    "operating_mode": "running_only",
+    "train_ratio_per_file": 0.8,
+    "scaler_fit_scope": "chronological train split rows only",
+    "total_train_windows": 839,
+    "total_val_windows": 205,
+    "per_file": [
+      {
+        "file": "A_2024-04-10_normal_running.csv",
+        "rows_loaded": 1185,
+        "rows_dropped_incomplete": 0,
+        "rows_dropped_startup_spike": 0,
+        "rows_dropped_idle": 0,
+        "rows_after_filter": 1185,
+        "train_split": {
+          "rows": 948,
+          "segments_total": 3,
+          "segments_used": 1,
+          "segments_dropped_short": 2,
+          "rows_in_dropped_segments": 50,
+          "windows": 174
+        },
+        "val_split": {
+          "rows": 237,
+          "segments_total": 1,
+          "segments_used": 1,
+          "segments_dropped_short": 0,
+          "rows_in_dropped_segments": 0,
+          "windows": 42
+        }
+      },
+      {
+        "file": "A_2024-06-11_normal_running.csv",
+        "rows_loaded": 4220,
+        "rows_dropped_incomplete": 0,
+        "rows_dropped_startup_spike": 0,
+        "rows_dropped_idle": 0,
+        "rows_after_filter": 4220,
+        "train_split": {
+          "rows": 3376,
+          "segments_total": 2,
+          "segments_used": 2,
+          "segments_dropped_short": 0,
+          "rows_in_dropped_segments": 0,
+          "windows": 665
+        },
+        "val_split": {
+          "rows": 844,
+          "segments_total": 1,
+          "segments_used": 1,
+          "segments_dropped_short": 0,
+          "rows_in_dropped_segments": 0,
+          "windows": 163
+        }
+      }
+    ]
+  },
+  "threshold": 0.440686,
+  "error_metric": "mse",
+  "threshold_rule": "p99",
+  "artifacts": {
+    "weights": "lstm_ae_best.pt",
+    "scaler": "scaler.joblib",
+    "tuning_csv": "tuning_results.csv",
+    "tuning_json": "tuning_results.json",
+    "loss_curve": "best_loss_curve.png",
+    "threshold_plot": "threshold_distribution.png",
+    "validation_errors_csv": "validation_errors.csv"
+  },
+  "software": {
+    "python": "3.14.7",
+    "torch": "2.15.0+cpu",
+    "numpy": "2.5.2",
+    "pandas": "3.0.5",
+    "scikit_learn": "1.9.1"
+  },
+  "calibrated_utc": "2026-12-08T21:21:29+00:00",
+  "normal_val_exceedance_rate": 0.014634,
+  "candidate_thresholds": {
+    "mse": {
+      "mean": 0.105239,
+      "std": 0.135219,
+      "median": 0.080948,
+      "max": 1.800214,
+      "p95": 0.176152,
+      "p99": 0.440686,
+      "mean_plus_k_std": 0.510896,
+      "std_k": 3.0
+    },
+    "mae": {
+      "mean": 0.214652,
+      "std": 0.086458,
+      "median": 0.200473,
+      "max": 1.134061,
+      "p95": 0.30352,
+      "p99": 0.454003,
+      "mean_plus_k_std": 0.474025,
+      "std_k": 3.0
+    }
+  }
+}
