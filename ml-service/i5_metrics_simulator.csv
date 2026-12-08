@@ -1,0 +1,10 @@
+device,detector,TP,FP,FN,TN,precision,recall,f1
+pump1,Fixed threshold,1540,38,1469,14923,0.976,0.512,0.671
+pump1,Rolling Z-score,50,199,2959,14762,0.201,0.017,0.031
+pump1,Isolation Forest,1652,536,1357,14425,0.755,0.549,0.636
+pump2,Fixed threshold,1518,52,1493,14912,0.967,0.504,0.663
+pump2,Rolling Z-score,55,191,2956,14773,0.224,0.018,0.034
+pump2,Isolation Forest,1566,495,1445,14469,0.76,0.52,0.618
+pump3,Fixed threshold,1406,35,1603,14922,0.976,0.467,0.632
+pump3,Rolling Z-score,42,206,2967,14751,0.169,0.014,0.026
+pump3,Isolation Forest,1503,481,1506,14476,0.758,0.5,0.602

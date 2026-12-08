@@ -1,0 +1,4 @@
+,false_alarm_rate
+Fixed threshold,0.0
+Rolling Z-score,0.1169
+Isolation Forest,0.0

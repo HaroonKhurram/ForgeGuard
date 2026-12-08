@@ -42,3 +42,10 @@ data/sample/*
 *.keras
 *.onnx
 *.blend1
+venv/
+simulator/output/
+data/raw/
+
+ml-service/venv/
+__pycache__/
+.pytest_cache/
