@@ -7,6 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Register SignalR real-time hub services and our live event broadcaster
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<ILiveTelemetryBroadcaster, LiveTelemetryBroadcaster>();
+builder.Services.AddSingleton<IWindowQueryService, WindowQueryService>(); // D9
 
 // Allow local browser dashboards (e.g., React on localhost:5173 or localhost:3000) to connect to SignalR
 builder.Services.AddCors(options =>
@@ -40,11 +41,13 @@ app.MapGet("/api/health", () => Results.Ok(new
 // to broadcast them live over SignalR to all connected browsers.
 app.MapPost("/api/live/telemetry", async (
     TelemetryEvent telemetry,
-    ILiveTelemetryBroadcaster broadcaster) =>
+    ILiveTelemetryBroadcaster broadcaster,
+    IWindowQueryService queries) =>
 {
     if (string.IsNullOrWhiteSpace(telemetry.DeviceId))
         return Results.BadRequest(new { error = "device_id is required." });
 
+    queries.Ingest(telemetry); // D9: keep the reading for window queries
     await broadcaster.PublishTelemetryAsync(telemetry);
     return Results.Accepted();
 });

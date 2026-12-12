@@ -1,3 +1,4 @@
+using SensorMonitor.Core.Searching;
 using SensorMonitor.Core.Buffer;
 using SensorMonitor.Core.SegmentTrees;
 
@@ -164,6 +165,46 @@ public class SensorChannel
         lock (_lock)
         {
             return _buffer.ToArrayOldestFirst();
+        }
+    }
+        /// <summary>Timestamp of the newest stored reading, or null if the channel is empty.</summary>
+    public DateTime? NewestTimestamp
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _buffer.WithReadLock<DateTime?>((count, getAt) =>
+                    count == 0 ? null : getAt(count - 1).Timestamp);
+            }
+        }
+    }
+
+    /// <summary>
+    /// D9: Max/Min/Sum/Average of readings whose timestamp is in [from, to] (inclusive).
+    /// Two O(log n) binary searches (D4) give the logical index range, then one
+    /// Segment Tree range query (D3b) answers it. Returns null if no reading is inside.
+    /// </summary>
+    public WindowQueryResult? QueryTimeWindow(DateTime from, DateTime to)
+    {
+        if (to < from)
+            throw new ArgumentException("'to' must not be earlier than 'from'.", nameof(to));
+
+        lock (_lock)
+        {
+            if (_buffer.Count == 0)
+                return null;
+
+            int start = TimestampSearch.FindStartIndex(_buffer, s => s.Timestamp, from);
+            int endExclusive = to == DateTime.MaxValue
+                ? _buffer.Count
+                : TimestampSearch.FindStartIndex(_buffer, s => s.Timestamp, to.AddTicks(1));
+            int end = endExclusive - 1;
+
+            if (start > end)
+                return null;
+
+            return QueryRange(start, end);
         }
     }
 }
