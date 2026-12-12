@@ -1,3 +1,4 @@
+
 namespace SensorMonitor.Core.Buffer;
 
 /// <summary>
@@ -14,7 +15,9 @@ public class CircularBuffer<T>
     public CircularBuffer(int capacity)
     {
         if (capacity <= 0)
-            throw new ArgumentOutOfRangeException(nameof(capacity), "Capacity must be greater than 0.");
+            throw new ArgumentOutOfRangeException(
+                nameof(capacity),
+                "Capacity must be greater than 0.");
 
         _items = new T[capacity];
     }
@@ -90,11 +93,36 @@ public class CircularBuffer<T>
         lock (_lock)
         {
             var result = new T[_count];
+
             for (int i = 0; i < _count; i++)
             {
                 result[i] = _items[(_head + i) % _items.Length];
             }
+
             return result;
+        }
+    }
+
+    /// <summary>
+    /// Reads the buffer while keeping the lock for the entire operation.
+    /// Items are accessed using logical indexes (oldest first).
+    /// </summary>
+    public TResult WithReadLock<TResult>(
+        Func<int, Func<int, T>, TResult> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        lock (_lock)
+        {
+            T GetAt(int logicalIndex)
+            {
+                if ((uint)logicalIndex >= (uint)_count)
+                    throw new ArgumentOutOfRangeException(nameof(logicalIndex));
+
+                return _items[(_head + logicalIndex) % _items.Length];
+            }
+
+            return action(_count, GetAt);
         }
     }
 }
