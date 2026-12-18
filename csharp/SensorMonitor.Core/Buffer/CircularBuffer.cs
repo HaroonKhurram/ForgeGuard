@@ -1,3 +1,4 @@
+
 namespace SensorMonitor.Core.Buffer;
 
 /// <summary>
@@ -6,20 +7,23 @@ namespace SensorMonitor.Core.Buffer;
 /// </summary>
 public class CircularBuffer<T>
 {
-    private readonly T[] _items;   // the fixed array that holds the data
-    private int _head;             // array index of the OLDEST item
-    private int _count;            // how many items are stored right now
-        private readonly object _lock = new();  // protects against MQTT writing while the dashboard reads
+    private readonly T[] _items;
+    private int _head;
+    private int _count;
+    private readonly object _lock = new();
 
     public CircularBuffer(int capacity)
     {
         if (capacity <= 0)
-            throw new ArgumentOutOfRangeException(nameof(capacity), "Capacity must be greater than 0.");
+            throw new ArgumentOutOfRangeException(
+                nameof(capacity),
+                "Capacity must be greater than 0.");
 
         _items = new T[capacity];
     }
 
     public int Capacity => _items.Length;
+
     /// <summary>
     /// Adds an item. If the buffer is full, the oldest item is overwritten.
     /// </summary>
@@ -29,13 +33,11 @@ public class CircularBuffer<T>
         {
             if (_count < _items.Length)
             {
-                // Not full: write in the next free seat.
                 _items[(_head + _count) % _items.Length] = item;
                 _count++;
             }
             else
             {
-                // Full: overwrite the oldest item, then move the head forward.
                 _items[_head] = item;
                 _head = (_head + 1) % _items.Length;
             }
@@ -64,11 +66,36 @@ public class CircularBuffer<T>
         lock (_lock)
         {
             var result = new T[_count];
+
             for (int i = 0; i < _count; i++)
             {
                 result[i] = _items[(_head + i) % _items.Length];
             }
+
             return result;
+        }
+    }
+
+    /// <summary>
+    /// Reads the buffer while keeping the lock for the entire operation.
+    /// Items are accessed using logical indexes (oldest first).
+    /// </summary>
+    public TResult WithReadLock<TResult>(
+        Func<int, Func<int, T>, TResult> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        lock (_lock)
+        {
+            T GetAt(int logicalIndex)
+            {
+                if ((uint)logicalIndex >= (uint)_count)
+                    throw new ArgumentOutOfRangeException(nameof(logicalIndex));
+
+                return _items[(_head + logicalIndex) % _items.Length];
+            }
+
+            return action(_count, GetAt);
         }
     }
 }
