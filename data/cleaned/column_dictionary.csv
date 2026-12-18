@@ -1,0 +1,15 @@
+column,unit,description
+Timestamp,UTC,"time of the measurement (ISO-8601, 'Z' = UTC)"
+A_ACR_Mot.PV,m/s,vibrational velocity measured by the motor accelerometer
+A_ACR_Mot.SV,m/s2,peak value measured by the motor accelerometer
+A_ACR_Mot.TV,degC,contact temperature of the motor accelerometer
+A_ACR_Pmp.PV,m/s,vibrational velocity measured by the pump accelerometer
+A_ACR_Pmp.SV,m/s2,peak value measured by the pump accelerometer
+A_ACR_Pmp.TV,degC,contact temperature of the pump accelerometer
+A_Pres.PV,bar,outlet fluid pressure from the pump (Zenodo name: X_Pres.SV)
+A_Temp.PV,degC,motor casing temperature (Zenodo name: X_Temp.SV)
+Barometer,mbar,atmospheric pressure
+Temperature,degC,"ambient temperature; 10.3% missing in the raw 11-Jun file (11.0% on the 1 s grid), 0.3% in the 10-Apr file"
+is_running,flag (0/1),"1 if A_Pres.PV > 5 bar (pump running), 0 if idle; empty if pressure is missing"
+startup_spike,flag (0/1),"1 if A_ACR_Mot.SV or A_ACR_Pmp.SV > 100 m/s2 (switch-on transient), else 0"
+complete,flag (0/1),"1 if all 8 core sensor columns are present in that row (barometer and ambient temperature excluded), else 0"
