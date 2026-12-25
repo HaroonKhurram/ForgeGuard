@@ -1,3 +1,5 @@
 numpy
 pandas
-paho-mqtt
+matplotlib
+pytest
+paho-mqtt>=2.0
