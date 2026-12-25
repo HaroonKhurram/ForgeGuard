@@ -1,4 +1,4 @@
-# ForgeGuard 3D Digital Twin (tasks M3, M5)
+# ForgeGuard 3D Digital Twin (tasks M3, M5, M6)
 
 Read-only viewer. It never sends commands to machines.
 
@@ -30,3 +30,10 @@ To use real data:
 3. `npm run dev`, then `scripts/send-test-data.ps1` for test readings.
 
 Without `.env.local` the numbers are simulated and labelled as such.
+
+## M6: animation
+- Impellers (`pumpN_impeller`) rotate while a pump is online and vibration is above 1 m/s².
+- Pump shake grows with vibration (full scale 70 m/s²). Tune the values in `src/lib/motion.js`.
+- It reads `machines[id].vibration`, so M4 live data drives it without further changes.
+- Motion is off when the system asks for reduced motion.
+- Performance check: open `http://localhost:5173/?fps` on the target laptop.
