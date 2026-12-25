@@ -36,3 +36,14 @@ Each pump runs, with an idle block at minutes 50-60 of every hour (`is_running` 
 ## Notes
 - Baseline and noise come from one CIRA session (2024-06-11 10:50-11:21 UTC); cycle amplitude, idle values and fault sizes are assumptions.
 - CIRA has no fault labels, so every fault here is synthetic.
+
+## N2: MQTT replay publisher
+Start the broker first (see `broker/README.md`), then from `simulator/`:
+```
+$env:MQTT_PASSWORD="<publisher password>"
+python replay_publisher.py --scenario normal --speed 1
+python replay_publisher.py --scenario faults --speed 10
+```
+- pump1 replays CIRA pump A (`data/cleaned`); pump2 and pump3 are simulated. `--pump1 sim` simulates all three.
+- Other options: `--qos 0|1|2`, `--hours`, `--seed`, `--host`, `--port`, `--username`.
+- Timestamps are re-stamped to the present, keep 1 s data spacing and are never in the future.
