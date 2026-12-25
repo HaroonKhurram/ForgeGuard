@@ -4,7 +4,7 @@ import PumpScene from './PumpScene.jsx';
 import Fallback2D from './Fallback2D.jsx';
 import ViewerErrorBoundary from './ViewerErrorBoundary.jsx';
 import InspectPanel from './InspectPanel.jsx';
-import { MACHINE_IDS, STATUS_COLORS, normalizeStatus } from '../lib/status.js';
+import { MACHINE_IDS, STATUS_COLORS, formatReading, normalizeStatus } from '../lib/status.js';
 import { createHttpStatsClient, mockStats } from '../lib/statsClient.js';
 import { hasWebGL } from '../lib/webgl.js';
 
@@ -58,7 +58,8 @@ export default function DigitalTwin({
       {/* Buttons give keyboard access and keep inspection working in the 2D fallback. */}
       <nav className="pumps" aria-label="Select a machine">
         {MACHINE_IDS.map((id) => {
-          const status = normalizeStatus(machines[id]?.status);
+          const machine = machines[id] ?? {};
+          const status = normalizeStatus(machine.status);
           return (
             <button
               key={id}
@@ -67,7 +68,11 @@ export default function DigitalTwin({
               style={{ borderLeftColor: STATUS_COLORS[status] }}
               onClick={() => setSelectedId(id)}
             >
-              {id} · {status}
+              <span>{id} · {status}</span>
+              <span className="sensor-meta">
+                Vib: {formatReading(machine.vibration)} · Temp: {formatReading(machine.temperature, ' °C')}
+                {machine.lastAlert ? ` · Alert: ${machine.lastAlert.severity}` : ''}
+              </span>
             </button>
           );
         })}

@@ -44,8 +44,13 @@ export default function InspectPanel({ machineId, data = {}, getStats, simulated
         <button type="button" onClick={onClose}>Close</button>
       </header>
       <p>
-        Current (demo until M4) · Vibration: {formatReading(data.vibration)} · Temperature: {formatReading(data.temperature, ' °C')}
+        Current ({simulated ? 'demo' : 'live'}) · Vibration: {formatReading(data.vibration)} · Temperature: {formatReading(data.temperature, ' °C')}
       </p>
+      {data.lastAlert && (
+        <p className="error">
+          Latest Alert [{data.lastAlert.severity}]: {data.lastAlert.message}
+        </p>
+      )}
       <div className="query">
         <label>
           Sensor{' '}
