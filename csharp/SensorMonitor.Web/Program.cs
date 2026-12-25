@@ -74,6 +74,26 @@ app.MapPost("/api/live/status", async (
     return Results.Accepted();
 });
 
+// M5: window statistics for the 3D viewer, answered by the Segment Tree (D9 service).
+// The window ends at the newest stored reading, not at the current clock time.
+app.MapGet("/api/machines/{machineId}/stats", (
+    string machineId,
+    string? sensor,
+    int? minutes,
+    IWindowQueryService queries) =>
+{
+    var name = WindowQueryService.NormalizeSensor(sensor);
+    if (name is null)
+        return Results.BadRequest(new { error = "sensor must be vibration or temperature." });
+    if (minutes is null or < 1 or > 60)
+        return Results.BadRequest(new { error = "minutes must be between 1 and 60." });
+
+    var result = queries.QueryLast(machineId, name, minutes.Value * 60);
+    return result is null
+        ? Results.Ok(new { count = 0 })
+        : Results.Ok(new { count = result.Count, min = result.Min, max = result.Max, sum = result.Sum, toUtc = result.ToUtc });
+});
+
 // Mount the SignalR WebSocket hub at /hubs/telemetry
 app.MapHub<TelemetryHub>("/hubs/telemetry");
 

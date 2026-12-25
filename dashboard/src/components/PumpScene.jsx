@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { MACHINE_IDS, STATUS_COLORS, normalizeStatus } from '../lib/status.js';
+import { MACHINE_IDS, STATUS_COLORS, isFaulty, normalizeStatus } from '../lib/status.js';
 
 /** Loads the glTF file and returns a private copy with per-pump materials. */
 function usePumpModel(url) {
@@ -19,7 +19,11 @@ function usePumpModel(url) {
         node.material = node.material.clone(); // otherwise tinting one pump tints all
         materials.push(node.material);
       });
-      return { id, root, materials };
+      const box = new THREE.Box3().setFromObject(root);
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const ring = { position: [center.x, box.min.y + 0.02, center.z], radius: Math.max(size.x, size.z) * 0.62 };
+      return { id, root, materials, ring };
     });
     return { model, pumps };
   }, [scene, url]);
@@ -45,7 +49,14 @@ function FrameModel({ model }) {
   return null;
 }
 
-export default function PumpScene({ modelUrl, machines }) {
+function findPumpId(object) {
+  for (let node = object; node; node = node.parent) {
+    if (MACHINE_IDS.includes(node.name)) return node.name;
+  }
+  return null; // floor or other scenery
+}
+
+export default function PumpScene({ modelUrl, machines, selectedId, onSelect }) {
   const { model, pumps } = usePumpModel(modelUrl);
 
   useEffect(() => {
@@ -55,11 +66,38 @@ export default function PumpScene({ modelUrl, machines }) {
     }
   }, [pumps, machines]);
 
+  // Faulty pumps pulse; the selected pump glows steadily.
+  useFrame(({ clock }) => {
+    const pulse = (Math.sin(clock.elapsedTime * 4) + 1) / 2;
+    for (const { id, materials } of pumps) {
+      const status = normalizeStatus(machines[id]?.status);
+      const intensity = isFaulty(status) ? 0.15 + pulse * 0.55 : id === selectedId ? 0.25 : 0;
+      for (const material of materials) {
+        material.emissive.set(STATUS_COLORS[status]);
+        material.emissiveIntensity = intensity;
+      }
+    }
+  });
+
+  const selected = pumps.find((p) => p.id === selectedId);
+
+  const handleClick = (event) => {
+    event.stopPropagation();
+    if (event.delta > 4) return; // the user was rotating the view
+    onSelect(findPumpId(event.object));
+  };
+
   return (
     <>
       <hemisphereLight args={['#ffffff', '#5b636b', 1.4]} />
       <directionalLight position={[5, 8, 6]} intensity={1.8} />
-      <primitive object={model} />
+      <primitive object={model} onClick={handleClick} />
+      {selected && (
+        <mesh position={selected.ring.position} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[selected.ring.radius, selected.ring.radius * 1.12, 48]} />
+          <meshBasicMaterial color="#1f6feb" />
+        </mesh>
+      )}
       <OrbitControls makeDefault enableDamping maxPolarAngle={Math.PI / 2.05} />
       <FrameModel model={model} />
     </>
