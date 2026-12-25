@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ForgeGuard — D9 Window Query Dashboard</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 24px; }
+    h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+    .sub { color: #94a3b8; font-size: 0.9rem; margin-bottom: 16px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; margin-bottom: 16px; }
+    label { display: flex; flex-direction: column; font-size: 0.8rem; color: #94a3b8; gap: 4px; }
+    select, input { background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 7px 10px; font-size: 0.95rem; }
+    button { background: #0369a1; color: #fff; border: 0; border-radius: 6px; padding: 9px 14px; font-size: 0.95rem; cursor: pointer; }
+    button.secondary { background: #334155; }
+    button:hover { filter: brightness(1.15); }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    .card h2 { margin: 0 0 10px; font-size: 1rem; color: #38bdf8; }
+    canvas { width: 100%; max-width: 960px; height: auto; border-radius: 6px; display: block; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
+    .metric { background: #0b1220; border-radius: 8px; padding: 10px 12px; }
+    .metric .k { font-size: 0.75rem; color: #94a3b8; }
+    .metric .v { font-size: 1.15rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+    .ok { color: #86efac; } .bad { color: #fca5a5; } .muted { color: #94a3b8; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <h1>ForgeGuard — Window Query Dashboard (D9)</h1>
+  <div class="sub">Max / Min / Sum over a time window, answered by binary search (D4) + Segment Tree (D3b).</div>
+
+  <div class="controls">
+    <label>Machine
+      <select id="machine"><option>pump1</option><option>pump2</option><option>pump3</option></select>
+    </label>
+    <label>Sensor
+      <select id="sensor"><option value="vibration">vibration</option><option value="temp">temp</option></select>
+    </label>
+    <label>Chart shows last
+      <select id="chartSeconds">
+        <option value="60">1 min</option><option value="120" selected>2 min</option>
+        <option value="300">5 min</option><option value="900">15 min</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="card">
+    <h2>Live time series <span id="latest" class="muted"></span></h2>
+    <canvas id="chart" width="960" height="320"></canvas>
+    <div id="status" class="muted" style="margin-top:8px">Waiting for data...</div>
+  </div>
+
+  <div class="card">
+    <h2>Max / Min / Sum query</h2>
+    <div class="controls">
+      <label>Window (last N seconds of data)
+        <input id="querySeconds" type="number" min="1" max="86400" value="60" />
+      </label>
+      <button id="runBtn">Run query</button>
+      <button id="measureBtn" class="secondary">Run 20 queries (latency)</button>
+    </div>
+    <div id="queryMsg" class="muted">The blue band on the chart shows the queried window.</div>
+    <div class="grid">
+      <div class="metric"><div class="k">Count</div><div class="v" id="r-count">—</div></div>
+      <div class="metric"><div class="k">Max</div><div class="v" id="r-max">—</div></div>
+      <div class="metric"><div class="k">Min</div><div class="v" id="r-min">—</div></div>
+      <div class="metric"><div class="k">Sum</div><div class="v" id="r-sum">—</div></div>
+      <div class="metric"><div class="k">Average</div><div class="v" id="r-avg">—</div></div>
+      <div class="metric"><div class="k">Segment Tree (server)</div><div class="v" id="r-tree">—</div></div>
+      <div class="metric"><div class="k">Linear scan (server)</div><div class="v" id="r-linear">—</div></div>
+      <div class="metric"><div class="k">Matches linear scan</div><div class="v" id="r-match">—</div></div>
+      <div class="metric"><div class="k">Round trip (browser)</div><div class="v" id="r-rtt">—</div></div>
+    </div>
+    <div id="latencyReport" class="muted" style="margin-top:12px"></div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const current = () => ({ machine: $("machine").value, sensor: $("sensor").value });
+
+    // ---------- chart ----------
+    function drawChart(points, shadeSeconds) {
+      const canvas = $("chart");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      const pad = { l: 60, r: 14, t: 14, b: 28 };
+
+      ctx.fillStyle = "#0b1220";
+      ctx.fillRect(0, 0, W, H);
+
+      if (points.length < 2) {
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "14px system-ui";
+        ctx.fillText("Waiting for data...", pad.l, H / 2);
+        return;
+      }
+
+      const times = points.map((p) => new Date(p.time).getTime());
+      const values = points.map((p) => p.value);
+      const t0 = times[0], t1 = times[times.length - 1];
+      let vmin = Math.min(...values), vmax = Math.max(...values);
+      if (vmin === vmax) { vmin -= 1; vmax += 1; }
+      const margin = (vmax - vmin) * 0.1;
+      vmin -= margin; vmax += margin;
+
+      const x = (t) => pad.l + ((t - t0) / Math.max(1, t1 - t0)) * (W - pad.l - pad.r);
+      const y = (v) => pad.t + (1 - (v - vmin) / (vmax - vmin)) * (H - pad.t - pad.b);
+
+      // queried window band
+      const xs = x(Math.max(t0, t1 - shadeSeconds * 1000));
+      ctx.fillStyle = "rgba(56,189,248,0.14)";
+      ctx.fillRect(xs, pad.t, x(t1) - xs, H - pad.t - pad.b);
+
+      // grid and y labels
+      ctx.strokeStyle = "#1e293b";
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "12px system-ui";
+      for (let k = 0; k <= 4; k++) {
+        const v = vmin + ((vmax - vmin) * k) / 4;
+        ctx.beginPath(); ctx.moveTo(pad.l, y(v)); ctx.lineTo(W - pad.r, y(v)); ctx.stroke();
+        ctx.fillText(v.toFixed(2), 6, y(v) + 4);
+      }
+
+      // x labels
+      ctx.fillText(new Date(t0).toLocaleTimeString(), pad.l, H - 8);
+      const endLabel = new Date(t1).toLocaleTimeString();
+      ctx.fillText(endLabel, W - pad.r - ctx.measureText(endLabel).width, H - 8);
+
+      // line
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      points.forEach((p, i) => {
+        const px = x(times[i]), py = y(p.value);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+
+    async function refreshChart() {
+      const { machine, sensor } = current();
+      const seconds = Number($("chartSeconds").value);
+      try {
+        const res = await fetch(`/api/series?machine=${machine}&sensor=${sensor}&seconds=${seconds}&maxPoints=400`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const points = await res.json();
+        drawChart(points, Number($("querySeconds").value) || 60);
+        if (points.length) {
+          const last = points[points.length - 1];
+          $("latest").textContent = `  latest ${last.value.toFixed(3)} at ${new Date(last.time).toLocaleTimeString()}`;
+          $("status").textContent = `${points.length} points shown, refreshes every second`;
+        } else {
+          $("latest").textContent = "";
+          $("status").textContent = "No data yet for this machine and sensor.";
+        }
+      } catch (e) {
+        $("status").textContent = "Could not load data: " + e.message;
+        drawChart([], 0);
+      }
+    }
+
+    // ---------- query panel ----------
+    function setText(id, text, cls) {
+      const el = $(id);
+      el.textContent = text;
+      el.className = "v" + (cls ? " " + cls : "");
+    }
+
+    function fmtMicro(us) {
+      return us >= 1000 ? (us / 1000).toFixed(2) + " ms" : us.toFixed(1) + " µs";
+    }
+
+    async function runQuery(silent) {
+      const { machine, sensor } = current();
+      const seconds = Number($("querySeconds").value);
+      const t0 = performance.now();
+      const res = await fetch(`/api/query/window?machine=${machine}&sensor=${sensor}&seconds=${seconds}`);
+      const roundTrip = performance.now() - t0;
+      const body = await res.json();
+
+      if (!res.ok) {
+        if (!silent) $("queryMsg").textContent = body.error || ("HTTP " + res.status);
+        return null;
+      }
+
+      if (!silent) {
+        $("queryMsg").textContent = `${body.machine} / ${body.sensor}, last ${seconds} s of data`;
+        setText("r-count", body.count);
+        setText("r-max", body.max.toFixed(3));
+        setText("r-min", body.min.toFixed(3));
+        setText("r-sum", body.sum.toFixed(3));
+        setText("r-avg", body.average.toFixed(3));
+        setText("r-tree", fmtMicro(body.segmentTreeMicroseconds));
+        setText("r-linear", fmtMicro(body.linearScanMicroseconds));
+        setText("r-match", body.matchesLinearScan ? "✔ yes" : "✘ NO", body.matchesLinearScan ? "ok" : "bad");
+        setText("r-rtt", roundTrip.toFixed(1) + " ms");
+        refreshChart();
+      }
+      return roundTrip;
+    }
+
+    async function measureLatency() {
+      $("latencyReport").textContent = "Measuring...";
+      const times = [];
+      for (let i = 0; i < 20; i++) {
+        const t = await runQuery(true);
+        if (t === null) { $("latencyReport").textContent = "No data to query yet."; return; }
+        times.push(t);
+      }
+      times.sort((a, b) => a - b);
+      const avg = times.reduce((s, t) => s + t, 0) / times.length;
+      const p95 = times[Math.ceil(times.length * 0.95) - 1];
+      const verdict = avg < 50 ? "under the 50 ms target" : "above the 50 ms target";
+      $("latencyReport").textContent =
+        `20 queries, browser round trip: avg ${avg.toFixed(1)} ms, min ${times[0].toFixed(1)} ms, ` +
+        `p95 ${p95.toFixed(1)} ms, max ${times[times.length - 1].toFixed(1)} ms (${verdict}).`;
+    }
+
+    $("runBtn").addEventListener("click", () => runQuery(false));
+    $("measureBtn").addEventListener("click", measureLatency);
+    ["machine", "sensor", "chartSeconds"].forEach((id) => $(id).addEventListener("change", refreshChart));
+    $("querySeconds").addEventListener("change", refreshChart);
+
+    refreshChart();
+    setInterval(refreshChart, 1000);
+  </script>
+</body>
+</html>
