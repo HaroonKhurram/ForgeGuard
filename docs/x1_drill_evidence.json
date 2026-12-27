@@ -1,0 +1,91 @@
+{
+  "ExecutedAtUtc": "2026-12-27T13:16:45.2735039+00:00",
+  "AllPassed": true,
+  "Drills": [
+    {
+      "DrillNumber": 1,
+      "Name": "Normal multi-pump stream and O(log n) wrap-around query",
+      "Passed": true,
+      "Evidence": {
+        "messages_replayed": 900,
+        "buffer_capacity": 120,
+        "all_pumps_match_linear_scan": true,
+        "pumps": {
+          "pump1": {
+            "stored": 120,
+            "seg_max": 35.1,
+            "seg_min": 33.9004,
+            "matches_linear": true
+          },
+          "pump2": {
+            "stored": 120,
+            "seg_max": 35.1,
+            "seg_min": 33.9004,
+            "matches_linear": true
+          },
+          "pump3": {
+            "stored": 120,
+            "seg_max": 35.1,
+            "seg_min": 33.9006,
+            "matches_linear": true
+          }
+        }
+      }
+    },
+    {
+      "DrillNumber": 2,
+      "Name": "Four-type fault injection, alert response, and restart persistence",
+      "Passed": true,
+      "Evidence": {
+        "detected_categories": [
+          "collective",
+          "contextual",
+          "multivariate",
+          "point"
+        ],
+        "persisted_records_reloaded_after_restart": 4
+      }
+    },
+    {
+      "DrillNumber": 3,
+      "Name": "Graceful degradation (stop Python), threshold fallback, and recovery drain",
+      "Passed": true,
+      "Evidence": {
+        "state_after_3_failures": "Open",
+        "threshold_alerts_while_ml_offline": 2,
+        "queued_windows_while_offline": 5,
+        "drained_windows_on_recovery": 5,
+        "dropped_overflow_windows": 0,
+        "transitions": [
+          "Closed-\u003EOpen",
+          "Open-\u003EHalfOpen",
+          "HalfOpen-\u003EClosed"
+        ]
+      }
+    },
+    {
+      "DrillNumber": 4,
+      "Name": "Sensor disconnect -\u003E SensorOffline and 2D fallback",
+      "Passed": true,
+      "Evidence": {
+        "machine_statuses": {
+          "pump1": "Normal",
+          "pump2": "Normal",
+          "pump3": "SensorOffline"
+        },
+        "active_view_when_webgl_disabled": "2D-FallbackCards"
+      }
+    },
+    {
+      "DrillNumber": 5,
+      "Name": "Application-level TCP framing, ACK loss retransmission, and dedup",
+      "Passed": true,
+      "Evidence": {
+        "messages_acked": 3,
+        "unique_messages_delivered": 3,
+        "sender_retransmissions": 2,
+        "receiver_duplicates_suppressed": 2
+      }
+    }
+  ]
+}

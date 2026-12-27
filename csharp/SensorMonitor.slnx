@@ -1,4 +1,6 @@
-<Solution>
+﻿<Solution>
   <Project Path="SensorMonitor.Core/SensorMonitor.Core.csproj" />
+  <Project Path="SensorMonitor.EndToEnd/SensorMonitor.EndToEnd.csproj" />
   <Project Path="SensorMonitor.Tests/SensorMonitor.Tests.csproj" />
 </Solution>
+
