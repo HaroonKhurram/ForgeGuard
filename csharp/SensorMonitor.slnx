@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="SensorMonitor.Core/SensorMonitor.Core.csproj" />
+  <Project Path="SensorMonitor.Persistence/SensorMonitor.Persistence.csproj" />
+  <Project Path="SensorMonitor.Persistence.Demo/SensorMonitor.Persistence.Demo.csproj" />
   <Project Path="SensorMonitor.Tests/SensorMonitor.Tests.csproj" />
 </Solution>

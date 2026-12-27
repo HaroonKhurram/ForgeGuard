@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SensorMonitor.Core\SensorMonitor.Core.csproj" />
+    <ProjectReference Include="..\SensorMonitor.Persistence\SensorMonitor.Persistence.csproj" />
   </ItemGroup>
 
 </Project>

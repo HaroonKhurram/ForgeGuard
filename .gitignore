@@ -42,3 +42,8 @@ data/sample/*
 *.keras
 *.onnx
 *.blend1
+
+# D11 local SQLite database files
+*.db-wal
+*.db-shm
+forgeguard.db
