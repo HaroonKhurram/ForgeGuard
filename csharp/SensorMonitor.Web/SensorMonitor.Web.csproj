@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SensorMonitor.Core\SensorMonitor.Core.csproj" />
+    <ProjectReference Include="..\SensorMonitor.Persistence\SensorMonitor.Persistence.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ForgeGuard — N9 SignalR Live Stream Client</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      margin: 0;
+      padding: 24px;
+    }
+    h1 { margin: 0 0 6px; font-size: 1.4rem; color: #f8fafc; }
+    .sub { color: #94a3b8; font-size: 0.9rem; margin-bottom: 18px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: #334155;
+      color: #f8fafc;
+    }
+    .badge.connected { background: #166534; color: #bbf7d0; }
+    .badge.disconnected { background: #991b1b; color: #fecaca; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-top: 18px;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      color: #38bdf8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .status-pill {
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #1e3a8a;
+      color: #bfdbfe;
+    }
+    .status-pill.Warning { background: #854d0e; color: #fef08a; }
+    .status-pill.Critical { background: #991b1b; color: #fecaca; }
+    .status-pill.SensorOffline { background: #475569; color: #e2e8f0; }
+    .status-pill.Normal { background: #166534; color: #bbf7d0; }
+    .metric { font-size: 0.95rem; margin: 6px 0; }
+    .metric span { font-weight: 700; color: #f8fafc; }
+    .log-box {
+      margin-top: 20px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 16px;
+      max-height: 280px;
+      overflow-y: auto;
+      font-family: Consolas, monospace;
+      font-size: 0.85rem;
+    }
+    .log-entry { padding: 4px 0; border-bottom: 1px solid #334155; }
+    .log-alert { color: #fca5a5; }
+    .log-status { color: #fde047; }
+    .log-telemetry { color: #7dd3fc; }
+  </style>
+</head>
+<body>
+  <h1>ForgeGuard — Live Telemetry Stream (N9 SignalR Client)</h1>
+  <div class="sub">
+    Hub endpoint: <code>/hubs/telemetry</code> &nbsp;|&nbsp;
+    Connection: <span id="connStatus" class="badge">Connecting...</span>
+  </div>
+
+  <div class="grid">
+    <div class="card" id="card-pump1">
+      <h2>pump1 <span class="status-pill Normal" id="status-pump1">Normal</span></h2>
+      <div class="metric">Vibration: <span id="vib-pump1">—</span></div>
+      <div class="metric">Temperature: <span id="temp-pump1">—</span> °C</div>
+      <div class="metric">Last update: <span id="time-pump1">—</span></div>
+    </div>
+
+    <div class="card" id="card-pump2">
+      <h2>pump2 <span class="status-pill Normal" id="status-pump2">Normal</span></h2>
+      <div class="metric">Vibration: <span id="vib-pump2">—</span></div>
+      <div class="metric">Temperature: <span id="temp-pump2">—</span> °C</div>
+      <div class="metric">Last update: <span id="time-pump2">—</span></div>
+    </div>
+
+    <div class="card" id="card-pump3">
+      <h2>pump3 <span class="status-pill Normal" id="status-pump3">Normal</span></h2>
+      <div class="metric">Vibration: <span id="vib-pump3">—</span></div>
+      <div class="metric">Temperature: <span id="temp-pump3">—</span> °C</div>
+      <div class="metric">Last update: <span id="time-pump3">—</span></div>
+    </div>
+  </div>
+
+  <div class="log-box" id="eventLog">
+    <div class="log-entry">Waiting for live SignalR events (no page refresh needed)...</div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+  <script>
+    const connBadge = document.getElementById("connStatus");
+    const logBox = document.getElementById("eventLog");
+
+    function appendLog(cssClass, text) {
+      const div = document.createElement("div");
+      div.className = "log-entry " + cssClass;
+      div.textContent = `[${new Date().toLocaleTimeString()}] ${text}`;
+      logBox.prepend(div);
+    }
+
+    const connection = new signalR.HubConnectionBuilder()
+      .withUrl("/hubs/telemetry")
+      .withAutomaticReconnect()
+      .build();
+
+    // Event 1: Live reading pushed from server
+    connection.on("TelemetryReceived", (data) => {
+      const id = (data.device_id || "").toLowerCase();
+      const vibEl = document.getElementById(`vib-${id}`);
+      const tempEl = document.getElementById(`temp-${id}`);
+      const timeEl = document.getElementById(`time-${id}`);
+
+      if (vibEl) vibEl.textContent = Number(data.vibration).toFixed(3);
+      if (tempEl) tempEl.textContent = Number(data.temp).toFixed(1);
+      if (timeEl) timeEl.textContent = new Date(data.time).toLocaleTimeString();
+
+      appendLog("log-telemetry", `TelemetryReceived -> ${data.device_id}: vib=${data.vibration}, temp=${data.temp}°C`);
+    });
+
+    // Event 2: Alert pushed from server
+    connection.on("AlertRaised", (alert) => {
+      appendLog("log-alert", `AlertRaised [${alert.alert_type}] -> ${alert.device_id}: ${alert.message}`);
+    });
+
+    // Event 3: Machine state change pushed from server
+    connection.on("MachineStatusChanged", (st) => {
+      const id = (st.device_id || "").toLowerCase();
+      const pill = document.getElementById(`status-${id}`);
+      if (pill) {
+        pill.textContent = st.status;
+        pill.className = `status-pill ${st.status}`;
+      }
+      appendLog("log-status", `MachineStatusChanged -> ${st.device_id} is now ${st.status} (ML online: ${st.ml_service_online})`);
+    });
+
+    connection.onreconnecting(() => {
+      connBadge.textContent = "Reconnecting...";
+      connBadge.className = "badge";
+    });
+
+    connection.onreconnected(() => {
+      connBadge.textContent = "Connected";
+      connBadge.className = "badge connected";
+    });
+
+    connection.onclose(() => {
+      connBadge.textContent = "Disconnected";
+      connBadge.className = "badge disconnected";
+    });
+
+    connection.start()
+      .then(() => {
+        connBadge.textContent = "Connected";
+        connBadge.className = "badge connected";
+        appendLog("log-status", "SignalR WebSocket connected to /hubs/telemetry");
+      })
+      .catch((err) => {
+        connBadge.textContent = "Failed";
+        connBadge.className = "badge disconnected";
+        appendLog("log-alert", "Connection error: " + err);
+      });
+  </script>
+</body>
+</html>
