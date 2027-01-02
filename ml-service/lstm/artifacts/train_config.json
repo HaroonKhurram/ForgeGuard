@@ -1,0 +1,136 @@
+{
+  "task": "I6 Phase 1 \u2014 LSTM Autoencoder Baseline Training (Normal-Only)",
+  "created_utc": "2026-12-08T20:03:48+00:00",
+  "scope_note": "Phase 1 trains normal-data sequence reconstruction only. Threshold calibration and fault-detection metrics are deferred to Phase 2 and Task I7.",
+  "device": "cpu",
+  "seed": 42,
+  "tensor_shape": {
+    "format": "(batch_size, seq_len, num_features)",
+    "batch_size": 64,
+    "seq_len": 30,
+    "num_features": 8,
+    "train_dataset_shape": [
+      839,
+      30,
+      8
+    ],
+    "val_dataset_shape": [
+      205,
+      30,
+      8
+    ]
+  },
+  "selected_columns": [
+    "A_ACR_Mot.PV",
+    "A_ACR_Mot.SV",
+    "A_ACR_Mot.TV",
+    "A_ACR_Pmp.PV",
+    "A_ACR_Pmp.SV",
+    "A_ACR_Pmp.TV",
+    "A_Pres.PV",
+    "A_Temp.PV"
+  ],
+  "excluded_ambient_columns": [
+    "Barometer",
+    "Temperature"
+  ],
+  "hyperparameters": {
+    "operating_mode": "running_only",
+    "seq_len_seconds": 30,
+    "stride_seconds": 5,
+    "train_ratio_per_file": 0.8,
+    "batch_size": 64,
+    "hidden_dim": 64,
+    "latent_dim": 16,
+    "num_layers": 1,
+    "dropout": 0.0,
+    "epochs": 30,
+    "learning_rate": 0.001,
+    "weight_decay": 1e-05,
+    "grad_clip": 1.0,
+    "loss_function": "MSELoss",
+    "optimizer": "Adam",
+    "trainable_parameters": 41496
+  },
+  "data_splits": {
+    "files_loaded": [
+      "A_2024-04-10_normal_running.csv",
+      "A_2024-06-11_normal_running.csv"
+    ],
+    "operating_mode": "running_only",
+    "train_ratio_per_file": 0.8,
+    "scaler_fit_scope": "chronological train split rows only",
+    "total_train_windows": 839,
+    "total_val_windows": 205,
+    "per_file": [
+      {
+        "file": "A_2024-04-10_normal_running.csv",
+        "rows_loaded": 1185,
+        "rows_dropped_incomplete": 0,
+        "rows_dropped_startup_spike": 0,
+        "rows_dropped_idle": 0,
+        "rows_after_filter": 1185,
+        "train_split": {
+          "rows": 948,
+          "segments_total": 3,
+          "segments_used": 1,
+          "segments_dropped_short": 2,
+          "rows_in_dropped_segments": 50,
+          "windows": 174
+        },
+        "val_split": {
+          "rows": 237,
+          "segments_total": 1,
+          "segments_used": 1,
+          "segments_dropped_short": 0,
+          "rows_in_dropped_segments": 0,
+          "windows": 42
+        }
+      },
+      {
+        "file": "A_2024-06-11_normal_running.csv",
+        "rows_loaded": 4220,
+        "rows_dropped_incomplete": 0,
+        "rows_dropped_startup_spike": 0,
+        "rows_dropped_idle": 0,
+        "rows_after_filter": 4220,
+        "train_split": {
+          "rows": 3376,
+          "segments_total": 2,
+          "segments_used": 2,
+          "segments_dropped_short": 0,
+          "rows_in_dropped_segments": 0,
+          "windows": 665
+        },
+        "val_split": {
+          "rows": 844,
+          "segments_total": 1,
+          "segments_used": 1,
+          "segments_dropped_short": 0,
+          "rows_in_dropped_segments": 0,
+          "windows": 163
+        }
+      }
+    ]
+  },
+  "training_summary": {
+    "best_epoch": 24,
+    "best_val_mse": 0.104371,
+    "final_train_mse": 0.082522,
+    "final_val_mse": 0.112971
+  },
+  "artifacts": {
+    "checkpoint": "lstm_ae_baseline.pt",
+    "scaler": "scaler.joblib",
+    "config": "train_config.json",
+    "training_log": "training_log.csv",
+    "loss_curve": "loss_curve.png"
+  },
+  "software": {
+    "python": "3.14.7",
+    "torch": "2.15.0+cpu",
+    "numpy": "2.5.2",
+    "pandas": "3.0.5",
+    "scikit_learn": "1.9.1"
+  }
+}
