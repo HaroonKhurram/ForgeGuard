@@ -1,8 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, useGLTF } from '@react-three/drei';
+import { OrbitControls, Stats, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { MACHINE_IDS, STATUS_COLORS, isFaulty, normalizeStatus } from '../lib/status.js';
+import { IMPELLER_SPEED, isRunning, shakeAmplitude } from '../lib/motion.js';
+
+// Open the page with ?fps to check the frame rate.
+const showFps = new URLSearchParams(globalThis.location?.search).has('fps');
 
 /** Loads the glTF file and returns a private copy with per-pump materials. */
 function usePumpModel(url) {
@@ -23,7 +27,8 @@ function usePumpModel(url) {
       const center = box.getCenter(new THREE.Vector3());
       const size = box.getSize(new THREE.Vector3());
       const ring = { position: [center.x, box.min.y + 0.02, center.z], radius: Math.max(size.x, size.z) * 0.62 };
-      return { id, root, materials, ring };
+      const impeller = root.getObjectByName(`${id}_impeller`);
+      return { id, root, materials, ring, impeller, rest: root.position.clone() };
     });
     return { model, pumps };
   }, [scene, url]);
@@ -79,6 +84,33 @@ export default function PumpScene({ modelUrl, machines, selectedId, onSelect }) 
     }
   });
 
+  // M6: spin the impellers and shake each pump according to its vibration reading.
+  // Objects are changed directly, so animation never re-renders React.
+  const reducedMotion = useMemo(
+    () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+    [],
+  );
+  const amplitudes = useRef({});
+
+  useFrame(({ clock }, delta) => {
+    if (reducedMotion) return;
+    const step = Math.min(delta, 0.1); // no jump after the tab was hidden
+    const t = clock.elapsedTime;
+    pumps.forEach(({ id, root, impeller, rest }, index) => {
+      const data = machines[id];
+      if (impeller && isRunning(data)) impeller.rotation.x += IMPELLER_SPEED * step;
+      // Ease towards the new level so a new reading does not snap.
+      const amplitude = THREE.MathUtils.damp(amplitudes.current[id] ?? 0, shakeAmplitude(data), 6, step);
+      amplitudes.current[id] = amplitude;
+      const phase = index * 2.1; // pumps should not shake in step
+      root.position.set(
+        rest.x + amplitude * Math.sin(t * 71 + phase),
+        rest.y + amplitude * 0.6 * Math.sin(t * 93 + phase),
+        rest.z,
+      );
+    });
+  });
+
   const selected = pumps.find((p) => p.id === selectedId);
 
   const handleClick = (event) => {
@@ -100,6 +132,7 @@ export default function PumpScene({ modelUrl, machines, selectedId, onSelect }) 
       )}
       <OrbitControls makeDefault enableDamping maxPolarAngle={Math.PI / 2.05} />
       <FrameModel model={model} />
+      {showFps && <Stats />}
     </>
   );
 }
