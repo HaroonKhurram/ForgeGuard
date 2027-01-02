@@ -104,6 +104,19 @@ public sealed class MachineAlertCoordinator
     }
 
     /// <summary>
+    /// Removes a threshold configuration for a machine + sensor pair so no threshold alert fires for it.
+    /// </summary>
+    public bool RemoveSensorThreshold(string machineId, string sensorType)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(machineId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sensorType);
+        lock (_lock)
+        {
+            return _thresholds.Remove((machineId.ToLowerInvariant(), sensorType.ToLowerInvariant()));
+        }
+    }
+
+    /// <summary>
     /// Explicitly clears active cooldown timers for a machine's sensor (e.g., after operator acknowledgement).
     /// </summary>
     public void ResetCooldown(string machineId, string sensorType)

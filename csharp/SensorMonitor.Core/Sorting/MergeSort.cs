@@ -1,8 +1,5 @@
 namespace SensorMonitor.Core.Sorting;
 
-/// <summary>
-/// Top-down Merge Sort. Stable. O(n log n) always, O(n) extra memory.
-/// </summary>
 public static class MergeSort
 {
     public static void Sort<T>(T[] array, IComparer<T>? comparer = null)
@@ -25,7 +22,6 @@ public static class MergeSort
         Sort(a, buf, lo, mid, cmp);
         Sort(a, buf, mid + 1, hi, cmp);
 
-        // Already in order? skip the merge.
         if (cmp.Compare(a[mid], a[mid + 1]) <= 0)
             return;
 
@@ -39,7 +35,6 @@ public static class MergeSort
         int i = lo, j = mid + 1, k = lo;
         while (i <= mid && j <= hi)
         {
-            // "<=" takes from the left half on ties => stable.
             if (cmp.Compare(buf[i], buf[j]) <= 0)
                 a[k++] = buf[i++];
             else
@@ -48,6 +43,5 @@ public static class MergeSort
 
         while (i <= mid)
             a[k++] = buf[i++];
-        // Remaining right-half items are already in place.
     }
 }

@@ -1,8 +1,6 @@
 namespace SensorMonitor.Core.Sorting;
 
-/// <summary>
-/// Selection Sort. NOT stable, in place. O(n^2) always, at most n-1 swaps.
-/// </summary>
+
 public static class SelectionSort
 {
     public static void Sort<T>(T[] array, IComparer<T>? comparer = null)

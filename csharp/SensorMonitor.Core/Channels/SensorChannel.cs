@@ -4,14 +4,10 @@ using SensorMonitor.Core.SegmentTrees;
 
 namespace SensorMonitor.Core.Channels;
 
-/// <summary>
-/// A single timestamped numeric reading stored in a SensorChannel.
-/// </summary>
+
 public readonly record struct SensorSample(DateTime Timestamp, double Value);
 
-/// <summary>
-/// Result of a range aggregate query over a SensorChannel window.
-/// </summary>
+
 public readonly record struct WindowQueryResult(
     double Max,
     double Min,
@@ -19,11 +15,7 @@ public readonly record struct WindowQueryResult(
     double Average,
     int SampleCount);
 
-/// <summary>
-/// Owns one CircularBuffer and one SegmentTree for a single sensor (e.g., pump1 vibration).
-/// Keeps leaf indices mirrored 1-to-1 with physical buffer slots and handles circular wrap-around.
-/// Thread-safe: all ingest and query operations share a single lock.
-/// </summary>
+
 public class SensorChannel
 {
     private readonly CircularBuffer<SensorSample> _buffer;
@@ -58,9 +50,7 @@ public class SensorChannel
         _tree.Build(new double[capacity]);
     }
 
-    /// <summary>
-    /// Stores a new reading in the CircularBuffer and updates the matching SegmentTree leaf atomically.
-    /// </summary>
+
     public void Ingest(double value, DateTime timestamp)
     {
         if (double.IsNaN(value) || double.IsInfinity(value))
@@ -73,16 +63,8 @@ public class SensorChannel
         }
     }
 
-    /// <summary>
-    /// Convenience overload using UTC now as the timestamp.
-    /// </summary>
     public void Ingest(double value) => Ingest(value, DateTime.UtcNow);
 
-    /// <summary>
-    /// Queries max, min, sum and average over the inclusive logical range [logicalStart, logicalEnd],
-    /// where 0 is the oldest reading currently stored and (Count - 1) is the newest.
-    /// Splits automatically into two SegmentTree queries when the range wraps past the end of the array.
-    /// </summary>
     public WindowQueryResult QueryRange(int logicalStart, int logicalEnd)
     {
         lock (_lock)
@@ -109,14 +91,12 @@ public class SensorChannel
 
             if (physStart <= physEnd)
             {
-                // Contiguous inside the underlying array: single O(log n) query.
                 max = _tree.QueryMax(physStart, physEnd);
                 min = _tree.QueryMin(physStart, physEnd);
                 sum = _tree.QuerySum(physStart, physEnd);
             }
             else
             {
-                // Wrapped past the array boundary: split into [physStart..capacity-1] and [0..physEnd].
                 max = Math.Max(
                     _tree.QueryMax(physStart, capacity - 1),
                     _tree.QueryMax(0, physEnd));
@@ -133,10 +113,6 @@ public class SensorChannel
         }
     }
 
-    /// <summary>
-    /// Queries the most recent 'sampleCount' readings.
-    /// If fewer than 'sampleCount' readings exist, queries all available readings.
-    /// </summary>
     public WindowQueryResult QueryLast(int sampleCount)
     {
         if (sampleCount <= 0)
@@ -156,10 +132,6 @@ public class SensorChannel
         }
     }
 
-    /// <summary>
-    /// Returns a snapshot of all currently stored samples in chronological order (oldest first).
-    /// Useful for ML window extraction and brute-force test verification.
-    /// </summary>
     public SensorSample[] GetSamplesOldestFirst()
     {
         lock (_lock)
@@ -167,7 +139,7 @@ public class SensorChannel
             return _buffer.ToArrayOldestFirst();
         }
     }
-        /// <summary>Timestamp of the newest stored reading, or null if the channel is empty.</summary>
+
     public DateTime? NewestTimestamp
     {
         get
@@ -180,11 +152,6 @@ public class SensorChannel
         }
     }
 
-    /// <summary>
-    /// D9: Max/Min/Sum/Average of readings whose timestamp is in [from, to] (inclusive).
-    /// Two O(log n) binary searches (D4) give the logical index range, then one
-    /// Segment Tree range query (D3b) answers it. Returns null if no reading is inside.
-    /// </summary>
     public WindowQueryResult? QueryTimeWindow(DateTime from, DateTime to)
     {
         if (to < from)

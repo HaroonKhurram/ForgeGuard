@@ -1,9 +1,6 @@
 namespace SensorMonitor.Core.Sorting;
 
-/// <summary>
-/// Insertion Sort. Stable, in place. O(n^2) worst/average, O(n) best.
-/// Also used by D6 to place a late-arriving reading into an already sorted window.
-/// </summary>
+
 public static class InsertionSort
 {
     public static void Sort<T>(T[] array, IComparer<T>? comparer = null)
@@ -16,7 +13,6 @@ public static class InsertionSort
             T key = array[i];
             int j = i - 1;
 
-            // ">" (not ">=") keeps equal elements in original order => stable.
             while (j >= 0 && comparer.Compare(array[j], key) > 0)
             {
                 array[j + 1] = array[j];
@@ -26,10 +22,6 @@ public static class InsertionSort
         }
     }
 
-    /// <summary>
-    /// Inserts <paramref name="item"/> into the sorted list <paramref name="sorted"/>,
-    /// after any equal elements (stable). O(n) shift.
-    /// </summary>
     public static void InsertSorted<T>(List<T> sorted, T item, IComparer<T>? comparer = null)
     {
         ArgumentNullException.ThrowIfNull(sorted);

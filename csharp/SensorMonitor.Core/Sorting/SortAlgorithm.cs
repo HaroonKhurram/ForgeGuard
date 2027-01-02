@@ -9,9 +9,6 @@ public enum SortAlgorithm
     Quick
 }
 
-/// <summary>
-/// Picks one of the five from-scratch sorts by name (used by D6 and the D8 benchmark).
-/// </summary>
 public static class Sorter
 {
     public static void Sort<T>(SortAlgorithm algorithm, T[] array, IComparer<T>? comparer = null)

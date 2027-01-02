@@ -13,11 +13,20 @@ export function parseStats(body) {
   return { count, min, max, sum, average: sum / count, toUtc: body.toUtc };
 }
 
-export function createHttpStatsClient({ fetchImpl = (...a) => fetch(...a), timeoutMs = 5000 } = {}) {
+export function createHttpStatsClient({
+  baseUrl = '',
+  fetchImpl = (...a) => fetch(...a),
+  timeoutMs = 5000,
+  getToken,
+} = {}) {
+  const prefix = typeof baseUrl === 'string' ? baseUrl.replace(/\/+$/, '') : '';
   return async function getStats({ machineId, sensor, minutes, signal }) {
     const query = new URLSearchParams({ sensor, minutes: String(minutes) });
     const timeout = AbortSignal.timeout(timeoutMs);
-    const response = await fetchImpl(`/api/machines/${encodeURIComponent(machineId)}/stats?${query}`, {
+    const token = getToken?.();
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const response = await fetchImpl(`${prefix}/api/machines/${encodeURIComponent(machineId)}/stats?${query}`, {
+      headers,
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     if (!response.ok) throw new Error(`Statistics request failed (HTTP ${response.status})`);
@@ -25,7 +34,7 @@ export function createHttpStatsClient({ fetchImpl = (...a) => fetch(...a), timeo
   };
 }
 
-/** Simulated values, used until the C# endpoint exists. */
+/** Simulated values, used only when explicitly in ?demo=1 mode. */
 export async function mockStats({ machineId, sensor, minutes }) {
   const base = sensor === 'temperature' ? 50 : 0.8;
   const offset = 1 + Number(machineId.replace(/\D/g, '')) * 0.05;

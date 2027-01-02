@@ -41,7 +41,22 @@ data/sample/*
 *.h5
 *.keras
 *.onnx
+*.pt
+*.joblib
 *.blend1
-venv/
 simulator/output/
 data/raw/
+!data/inspect_cira.py
+!data/plots/
+ml-service/venv/
+.pytest_cache/
+
+# D11 local SQLite database files
+*.db-wal
+*.db-shm
+forgeguard.db
+
+# IDE / Video / Local work directories
+.vs/
+*.mp4
+_demo_video_work*/

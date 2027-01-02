@@ -6,6 +6,13 @@ export default defineConfig(({ mode }) => {
   const target = loadEnv(mode, process.cwd()).VITE_API_TARGET;
   return {
     plugins: [react()],
-    server: target ? { proxy: { '/api': target } } : {},
+    server: target
+      ? {
+          proxy: {
+            '/api': target,
+            '/hubs': { target, ws: true },
+          },
+        }
+      : {},
   };
 });

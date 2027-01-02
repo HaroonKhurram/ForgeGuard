@@ -1,20 +1,41 @@
-import { MACHINE_IDS, STATUS_COLORS, formatReading, normalizeStatus } from '../lib/status.js';
+import { MACHINE_IDS, formatReading, formatScore, normalizeStatus } from '../lib/status.js';
 
-export default function Fallback2D({ machines, reason }) {
+export default function Fallback2D({ machines, reason, selectedId = null, onSelect }) {
   return (
     <div className="fallback">
-      <p role="status">{reason} Showing the 2D view.</p>
-      <div className="cards">
+      <p className="fallback-notice" role="status">
+        {reason} Showing the 2D schematic fallback.
+      </p>
+      <div className="fallback-grid">
         {MACHINE_IDS.map((id) => {
           const data = machines[id] ?? {};
           const status = normalizeStatus(data.status);
+          const isSelected = selectedId === id;
           return (
-            <div key={id} className="card" style={{ borderTopColor: STATUS_COLORS[status] }}>
-              <strong>{id}</strong>
-              <span>{status}</span>
-              <span>Vibration: {formatReading(data.vibration)}</span>
-              <span>Temperature: {formatReading(data.temperature, ' °C')}</span>
-            </div>
+            <button
+              key={id}
+              type="button"
+              className="fallback-card"
+              aria-pressed={isSelected}
+              onClick={() => onSelect?.(isSelected ? null : id)}
+            >
+              <div className="kpi-pump-top">
+                <strong className="kpi-pump-id">{id}</strong>
+                <span className={`status-pill status-${status}`}>
+                  <span className="status-dot" aria-hidden="true" />
+                  {status}
+                </span>
+              </div>
+              <div className="tabular note">
+                Vibration: <strong>{formatReading(data.vibration, ' m/s²')}</strong>
+              </div>
+              <div className="tabular note">
+                Temperature: <strong>{formatReading(data.temperature, ' °C')}</strong>
+              </div>
+              <div className="tabular note">
+                Anomaly Score: <strong>{status === 'SensorOffline' ? '—' : formatScore(data.anomalyScore)}</strong>
+              </div>
+            </button>
           );
         })}
       </div>

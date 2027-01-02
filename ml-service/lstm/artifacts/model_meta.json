@@ -1,6 +1,6 @@
 {
   "model_version": "lstm-ae-v1",
-  "created_utc": "2026-12-08T21:21:22+00:00",
+  "created_utc": "2026-12-28T08:29:51+00:00",
   "feature_columns": [
     "A_ACR_Mot.PV",
     "A_ACR_Mot.SV",
@@ -17,18 +17,18 @@
   "hyperparameters": {
     "seq_len": 30,
     "num_features": 8,
-    "hidden_dim": 64,
-    "latent_dim": 16,
+    "hidden_dim": 96,
+    "latent_dim": 24,
     "num_layers": 1,
     "dropout": 0.0,
-    "lr": 0.001,
+    "lr": 0.0005,
     "weight_decay": 1e-05,
     "grad_clip": 1.0,
     "batch_size": 64,
-    "epochs": 20,
-    "best_epoch": 19,
-    "best_val_mse": 0.105239,
-    "trainable_params": 41496
+    "epochs": 25,
+    "best_epoch": 24,
+    "best_val_mse": 0.105985,
+    "trainable_params": 90656
   },
   "split_summary": {
     "files_loaded": [
@@ -91,7 +91,7 @@
       }
     ]
   },
-  "threshold": 0.440686,
+  "threshold": 0.445798,
   "error_metric": "mse",
   "threshold_rule": "p99",
   "artifacts": {
@@ -104,33 +104,33 @@
     "validation_errors_csv": "validation_errors.csv"
   },
   "software": {
-    "python": "3.14.7",
-    "torch": "2.15.0+cpu",
-    "numpy": "2.5.2",
-    "pandas": "3.0.5",
-    "scikit_learn": "1.9.1"
+    "python": "3.13.7",
+    "torch": "2.16.0+cpu",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scikit_learn": "1.10.0"
   },
-  "calibrated_utc": "2026-12-08T21:21:29+00:00",
+  "calibrated_utc": "2026-12-28T08:30:02+00:00",
   "normal_val_exceedance_rate": 0.014634,
   "candidate_thresholds": {
     "mse": {
-      "mean": 0.105239,
-      "std": 0.135219,
-      "median": 0.080948,
-      "max": 1.800214,
-      "p95": 0.176152,
-      "p99": 0.440686,
-      "mean_plus_k_std": 0.510896,
+      "mean": 0.105985,
+      "std": 0.094154,
+      "median": 0.087081,
+      "max": 1.042806,
+      "p95": 0.192492,
+      "p99": 0.445798,
+      "mean_plus_k_std": 0.388448,
       "std_k": 3.0
     },
     "mae": {
-      "mean": 0.214652,
-      "std": 0.086458,
-      "median": 0.200473,
-      "max": 1.134061,
-      "p95": 0.30352,
-      "p99": 0.454003,
-      "mean_plus_k_std": 0.474025,
+      "mean": 0.221315,
+      "std": 0.067803,
+      "median": 0.206653,
+      "max": 0.608115,
+      "p95": 0.330149,
+      "p99": 0.460957,
+      "mean_plus_k_std": 0.424723,
       "std_k": 3.0
     }
   }

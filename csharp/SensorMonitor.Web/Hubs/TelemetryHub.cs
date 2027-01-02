@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using SensorMonitor.Web.Models;
 
@@ -21,6 +22,7 @@ public interface ITelemetryClient
 /// Real-time SignalR hub mounted at /hubs/telemetry.
 /// Broadcasts live readings, alerts, and machine state changes to browser clients.
 /// </summary>
+[Authorize(Roles = "Operator,Maintenance Engineer")]
 public sealed class TelemetryHub : Hub<ITelemetryClient>
 {
     private readonly ILogger<TelemetryHub> _logger;

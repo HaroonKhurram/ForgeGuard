@@ -38,3 +38,12 @@ def test_message_matches_contract():
     assert topic == f"factory/line1/{body['device_id']}/telemetry"
     assert set(body) == {"device_id", "time", "vibration", "temp"}
     assert body["time"].endswith("Z")
+
+
+def test_lwt_topic_and_payload_contract():
+    assert rp.status_topic("pump3") == "factory/line1/pump3/status"
+    payload = json.loads(rp.lwt_payload("pump3", "offline", "lwt"))
+    assert payload["device_id"] == "pump3"
+    assert payload["status"] == "offline"
+    assert payload["source"] == "lwt"
+    assert payload["timestamp"].endswith("Z")

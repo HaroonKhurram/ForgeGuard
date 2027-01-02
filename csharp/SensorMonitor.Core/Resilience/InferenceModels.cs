@@ -13,7 +13,8 @@ public sealed record InferenceWindowRequest(
 public sealed record InferenceScoreResponse(
     double AnomalyScore,
     bool IsAnomaly,
-    string ModelVersion);
+    string ModelVersion,
+    string? AnomalyType = null);
 
 /// <summary>
 /// Abstraction implemented by Mahnoor's N7 MlClient (and test doubles in N8).

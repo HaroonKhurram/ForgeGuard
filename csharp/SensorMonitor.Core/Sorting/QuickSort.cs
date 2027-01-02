@@ -1,10 +1,5 @@
 namespace SensorMonitor.Core.Sorting;
 
-/// <summary>
-/// Quick Sort (Hoare partition, middle pivot). NOT stable, in place.
-/// O(n log n) average, O(n^2) worst. Recursion always goes into the smaller
-/// partition and loops on the larger, so stack depth is O(log n).
-/// </summary>
 public static class QuickSort
 {
     public static void Sort<T>(T[] array, IComparer<T>? comparer = null)
@@ -37,7 +32,6 @@ public static class QuickSort
                 }
             }
 
-            // Now [lo..j] <= pivot <= [i..hi]. Recurse smaller, loop larger.
             if (j - lo < hi - i)
             {
                 Sort(a, lo, j, cmp);

@@ -1,4 +1,6 @@
-
+# For PyTorch CPU wheel used by LSTM Autoencoder (I6):
+# pip install torch==2.16.0+cpu --index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0+cpu
 numpy
 pandas
 scikit-learn
@@ -7,3 +9,4 @@ pytest
 fastapi
 uvicorn
 httpx
+joblib

@@ -1,8 +1,6 @@
 namespace SensorMonitor.Core.Sorting;
 
-/// <summary>
-/// Bubble Sort. Stable, in place. O(n^2) worst/average, O(n) best (already sorted).
-/// </summary>
+
 public static class BubbleSort
 {
     public static void Sort<T>(T[] array, IComparer<T>? comparer = null)
@@ -22,7 +20,7 @@ public static class BubbleSort
                     lastSwap = i;
                 }
             }
-            // Everything after the last swap is already in final position.
+            
             end = lastSwap;
         }
     }
