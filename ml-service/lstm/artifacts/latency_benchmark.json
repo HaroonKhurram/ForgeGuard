@@ -1,0 +1,37 @@
+{
+  "task": "I6 \u2014 Artifact Reload Verification & Single-Window CPU Latency Micro-Benchmark",
+  "timestamp_utc": "2026-12-08T21:21:35+00:00",
+  "device": "cpu",
+  "model_version": "lstm-ae-v1",
+  "seq_len": 30,
+  "num_features": 8,
+  "feature_columns": [
+    "A_ACR_Mot.PV",
+    "A_ACR_Mot.SV",
+    "A_ACR_Mot.TV",
+    "A_ACR_Pmp.PV",
+    "A_ACR_Pmp.SV",
+    "A_ACR_Pmp.TV",
+    "A_Pres.PV",
+    "A_Temp.PV"
+  ],
+  "calibrated_threshold": 0.440686,
+  "error_metric": "mse",
+  "startup_load_ms": 17.271,
+  "smoke_test_output": {
+    "score": 0.071132,
+    "is_anomaly": false,
+    "model_version": "lstm-ae-v1"
+  },
+  "benchmark_iterations": 500,
+  "warmup_iterations": 30,
+  "latency_ms": {
+    "mean": 1.1741,
+    "std": 0.2463,
+    "min": 0.8284,
+    "p50_median": 1.131,
+    "p95": 1.6457,
+    "p99": 1.8318,
+    "max": 3.0574
+  }
+}
