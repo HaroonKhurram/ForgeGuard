@@ -1,61 +1,38 @@
 # Simulator (Python)
 
-Generates vibration and temperature readings for pumps: normal values, noise and
-slow drift (task I1a). Fault injection (I1b) and MQTT publishing (N2) come later.
-
+I1a: normal behaviour calibrated from CIRA pump A (vibration = `A_ACR_Pmp.SV` in m/s^2, temp = `A_Temp.PV` in degC).
+I1b: reproducible fault injection with ground-truth labels. MQTT publishing (N2) comes later.
 Output follows `docs/contracts.md`.
 
-## Setup (Windows PowerShell)
-
+## Setup / run (Windows PowerShell)
 ```
 python -m venv venv
 venv\Scripts\activate
 pip install -r simulator\requirements.txt
-```
-
-## Run
-
-```
 cd simulator
 python simulator.py --hours 6 --interval 1 --plot
-```
-
-Options:
-
-| Option | Default | Meaning |
-|---|---|---|
-| `--machines` | `pump1 pump2 pump3` | device ids to simulate |
-| `--hours` | `6` | length of the simulation |
-| `--interval` | `1` | seconds between readings |
-| `--start` | `2026-11-01T00:00:00` | first timestamp (UTC) |
-| `--seed` | `42` | random seed, same seed gives the same data |
-| `--out` | `output` | output folder (not committed to git) |
-| `--plot` | off | also save `simulation_plot.png` |
-
-## Output files (in `output/`)
-
-- `simulated_readings.csv`: columns `device_id, time, vibration, temp, label`.
-  `label` is always `0` (normal) until I1b adds faults. `time` is UTC ISO 8601.
-- `simulated_messages.jsonl`: one MQTT-style message per reading, per contract:
-
-```json
-{"topic": "factory/line1/pump1/telemetry", "payload": {"device_id": "pump1", "time": "2026-11-01T00:00:00Z", "vibration": 0.3798, "temp": 53.4627}}
-```
-
-- `simulation_plot.png`: noisy readings with the underlying trend (baseline,
-  slow drift and a 30-minute load cycle).
-
-## Tests
-
-```
-cd simulator
 python -m pytest -q
 ```
+Options: `--machines`, `--hours`, `--interval`, `--start`, `--seed` (same seed = same faults), `--out`, `--no-faults`, `--plot`.
+
+## Machine states
+Each pump runs, with an idle block at minutes 50-60 of every hour (`is_running` column). Idle: vibration ~0.6 m/s^2, temp ~24 degC (rough CIRA idle levels, assumption).
+
+## Fault types (all synthetic)
+| anomaly_type | What is injected |
+|---|---|
+| point | 1-3 samples: vibration +/-25 m/s^2, temp +5 degC |
+| contextual | running-level values while the pump is idle (4 min) |
+| collective | gradual failure: vibration up to +12 m/s^2, temp up to +4 degC over 30 min |
+| multivariate | 10 min where temp stops following the load cycle; each value stays in its normal range |
+| missing | 10-30 s of readings dropped (NaN in CSV, not published to MQTT) |
+
+## Output files (`output/`, not committed)
+- `simulated_readings.csv`: `device_id, time, vibration, temp, label, anomaly_type, is_running, source`. `label` 0/1, `anomaly_type` is `none` or one of the types above, `source` is `sim`.
+- `injections.csv`: `device_id, anomaly_type, start, end, n_samples, seed`, one row per injected fault.
+- `simulated_messages.jsonl`: one message per reading (`factory/line1/{device_id}/telemetry`).
+- `simulation_plot.png`: faults shaded by type.
 
 ## Notes
-
-- The baseline and noise numbers in `simulator.py` are placeholders for a healthy
-  machine. The vibration unit is still to be confirmed (see `docs/contracts.md`);
-  the CIRA dataset records pump vibration in m/s².
-- Real data (CIRA pump dataset) is inspected separately in task I2. This
-  simulator produces synthetic data only.
+- Baseline and noise come from one CIRA session (2024-06-11 10:50-11:21 UTC); cycle amplitude, idle values and fault sizes are assumptions.
+- CIRA has no fault labels, so every fault here is synthetic.
