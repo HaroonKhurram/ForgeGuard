@@ -1,0 +1,5 @@
+detector,threshold,TP,FP,FN,TN,precision,recall,f1,specificity
+Fixed Threshold,3.0,806,309,682,4972,0.7229,0.5417,0.6193,0.9415
+Rolling Z-Score,4.920539,27,5,1461,5276,0.8438,0.0181,0.0355,0.9991
+Isolation Forest,0.761786,7,30,1481,5251,0.1892,0.0047,0.0092,0.9943
+LSTM Autoencoder,6.398552,1427,62,61,5219,0.9584,0.959,0.9587,0.9883
